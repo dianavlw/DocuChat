@@ -1,5 +1,6 @@
 import os
 import tempfile
+import json
 
 import streamlit as st
 import chromadb
@@ -24,15 +25,66 @@ client = OpenAI(api_key=api_key)
 embedding_model = SentenceTransformer("all-MiniLM-L6-v2")
 #streamlit 
 #create a browser tab title
-st.set_page_config(page_title="DocuChat", page_icon="📄")
-#make a icon 
-st.title("📄 DocuChat")
-#display text
-st.write("Upload a pdf and ask question about it.")
+st.set_page_config(
+    page_title="DocuChat",
+    page_icon="📄",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
 
+st.title("📄 DocuChat")
+st.caption("Your AI-powered knowledge assistant")
+
+st.write("Explore documents and discover information.")
+
+# Sidebar
+with st.sidebar:
+    st.header("Knowledge Source")
+
+    source = st.radio(
+        "Select a source",
+        ["PDF Upload", "Wikipedia", "SQuAD"]
+    )
+
+    st.divider()
+
+    st.header("Retrieval Settings")
+
+    top_k = st.slider(
+        "Number of retrieved chunks",
+        min_value=1,
+        max_value=10,
+        value=3
+    )
+
+    enable_ai = st.checkbox(
+        "Enable AI-generated answers",
+        value=False
+    )
+
+    if enable_ai:
+        st.warning("AI answers may incur API charges.")
+    else:
+        st.info("Free local retrieval mode")
+
+    st.divider()
+
+    st.header("About DocuChat")
+    st.write("Vector Database: ChromaDB")
+    st.write("Embedding Model: all-MiniLM-L6-v2")
+    st.write("Frontend: Streamlit")
 #create a chrome cliet
-chroma_client=chromadb.Client()
-collection = chroma_client.get_or_create_collection(name="docuchat_chunks")
+chroma_client = chromadb.Client()
+
+collection_names = {
+    "PDF Upload": "pdf_chunks",
+    "Wikipedia": "wikipedia_chunks",
+    "SQuAD": "squad_chunks"
+}
+
+collection = chroma_client.get_or_create_collection(
+    name=collection_names[source]
+)
 
 #Chroma database is where my chatbot will store data, ex. chunks from the PDF
 
@@ -63,10 +115,33 @@ def chunk_text(text:str, chunk_size: int= 800, overlap:int= 150)->list[str]:
         start += chunk_size - overlap
     return chunks
 
+# Load SQuAD dataset
+def load_squad_data():
+    file_path = os.path.join(
+        os.path.dirname(__file__),
+        "data",
+        "squad_dataset.json"
+    )
 
-#uses your laptop not the open ai api
+    with open(file_path, "r", encoding="utf-8") as file:
+        dataset = json.load(file)
+
+    contexts = list(dict.fromkeys(
+        item["context"] for item in dataset
+    ))
+
+    chunks = []
+
+    for context in contexts:
+        chunks.extend(chunk_text(context))
+
+    return chunks
+
+
+# Generate embeddings (existing function)
 def get_embedding(text: str) -> list[float]:
     return embedding_model.encode(text).tolist()
+#uses your laptop not the open ai api
 
 #we check the data in the database, if the count returns more than 0 delete it
 #.get() this gets all items
@@ -144,7 +219,65 @@ def answer_question(question: str, context_chunks: list[str]) -> str:
 
 #this creates an upload file botton in the UI
 #the user selects pdf file
-uploaded_file = st.file_uploader("Upload a PDF", type="pdf")
+uploaded_file = None
+
+if source == "PDF Upload":
+    uploaded_file = st.file_uploader(
+        "Upload a PDF",
+        type="pdf"
+    )
+
+elif source == "Wikipedia":
+    st.info("Wikipedia knowledge base coming soon.")
+
+elif source == "SQuAD":
+    st.subheader("SQuAD Knowledge Base")
+
+    if st.button("Load SQuAD Dataset"):
+        with st.spinner("Indexing SQuAD dataset..."):
+            chunks = load_squad_data()
+            store_chunks(chunks, "SQuAD")
+
+        st.success(f"Indexed {len(chunks)} chunks.")
+
+    if collection.count() > 0:
+        st.info(f"{collection.count()} chunks available.")
+
+        question = st.text_input(
+            "Ask a question about SQuAD"
+        )
+
+        if question:
+            with st.spinner("Searching knowledge base..."):
+                results = retrieve_chunks(
+                    question,
+                    top_k=min(top_k, collection.count())
+                )
+
+                documents = results["documents"][0]
+                metadatas = results["metadatas"][0]
+
+                if enable_ai:
+                    answer = answer_question(question, documents)
+                else:
+                    answer = "Top matching chunks shown below."
+
+            st.subheader("Answer")
+            st.write(answer)
+
+            st.subheader("Sources")
+
+            for doc, meta in zip(documents, metadatas):
+                st.markdown(
+                    f"**Source:** {meta['source']} | "
+                    f"**Chunk:** {meta['chunk_index']}"
+                )
+
+                st.write(doc)
+                st.divider()
+
+    else:
+        st.info("Load the SQuAD dataset to begin.")
 #if the file is not the it will be a file like object
 #if we dont do this the app will process the file that does not exist
 if uploaded_file is not None:
@@ -178,14 +311,14 @@ if uploaded_file is not None:
         #embedd the question, search chromadb, find the most relevant chunks
         if question:
             with st.spinner("searching document and generating answer..."):
-                results = retrieve_chunks(question)
+                results = retrieve_chunks(question, top_k=top_k)
                 #extract the chunk text
                 documents = results["documents"][0]
                 metadatas =results["metadatas"][0]
-                try:
-                  answer = "Top matching chunks shown below (OpenAI disabled)."
-                except Exception as e:
-                  answer = f"Answer generation failed: {e}"
+                if enable_ai:
+                    answer = answer_question(question, documents)
+                else:
+                    answer = "Top matching chunks shown below."
             
             st.subheader("answer")
             st.write(answer) 
