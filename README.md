@@ -1,54 +1,86 @@
-# DocuChat
+# 📄 DocuChat — AI-Powered Knowledge Assistant
 
-DocuChat is an Ai-Powered document that answers question about uploaded PDFs using Retrieval-Augmented Generation(RAG)
+DocuChat is a Python-based Retrieval-Augmented Generation (RAG) application that allows users to explore documents, search knowledge bases, and generate context-grounded AI answers.
 
-DocuChat allows users to upload PDF documents and ask question about their contents.
+The application combines semantic search, local embedding models, vector databases, and large language models through an interactive Streamlit interface.
 
-The system extracts text from the document, stores embedding in a vector database (ChromaDB), retrieves relevant sections, and uses an LLM to generate grounded in the document.
+## Features
 
-This application will allow uses to upload PDFs, extract text from the document, and split the document into smaller chunks. Each chuch will be converted into an embedding, the embeddings are store in the ChromaDB. Users will be allowed to ask questions and retrieve the relevant chuncks thats sent to the LLM(Large Language Model), and LLM then generates an answer based on the document.
+- PDF upload and text extraction
+- Wikipedia knowledge base integration
+- SQuAD dataset integration
+- Semantic search using vector embeddings
+- Adjustable Top-K retrieval from 1 to 10 chunks
+- Source metadata filtering
+- Optional AI-generated answers
+- Free local retrieval without OpenAI API calls
+- Batch embedding processing
+- Indexing progress indicators
+- Source and chunk transparency
 
-LLM is a type of AI model that is trained to understand and generate human language. Some popular examples are ChatGBT, and Claude.
+## Technology Stack
 
-This is still being built but if you want to follow along or work on it yourself make a clone
+| Technology            | Purpose                       |
+| --------------------- | ----------------------------- |
+| Python                | Application development       |
+| Streamlit             | Interactive user interface    |
+| ChromaDB              | Vector database               |
+| Sentence Transformers | Local embedding generation    |
+| all-MiniLM-L6-v2      | Embedding model               |
+| GPT-4.1-mini          | AI answer generation          |
+| OpenAI API            | LLM integration               |
+| PyPDF                 | PDF text extraction           |
+| Hugging Face Datasets | Knowledge dataset acquisition |
+| pytest                | Automated testing             |
+| Git and GitHub        | Version control               |
 
-#Run the App
-pip install -r requirements.txt
-streamlit run app.py
+## RAG Architecture
 
-you have to create an env and get a key for the api ai platform: https://platform.openai.com/api-keys
+```text
+PDF Upload / Wikipedia / SQuAD
+              |
+              v
+      Text Extraction
+              |
+              v
+       Text Cleaning
+              |
+              v
+         Chunking
+              |
+              v
+      Local Embeddings
+              |
+              v
+          ChromaDB
+              |
+              v
+       Semantic Search
+              |
+              v
+      Top-K Retrieval
+              |
+       +------+------+
+       |             |
+       v             v
+ Local Results   GPT-4.1-mini
+                     |
+                     v
+              Generated Answer
+```
 
-Quick Update:
+## Knowledge Sources
 
-After testing my application , I made a key decision to use Local Embedding.
-Originally this project use openAI, but there were two drawbacks:
+### PDF Upload
 
-1. Api cost for every document uploaded
-2. repeated embedding calls due to streamlit reruns
+Users can upload PDF documents, extract readable text, and retrieve relevant information using natural language questions.
 
-I made an improvement where the sistem was updated to use LOCAL EMBEDDING.
+### Wikipedia
 
-1. sentence-transformers
-2. model-all-MiniLM-L6-v2
+The application uses a locally downloaded sample of 100 English Wikipedia articles as an external knowledge base.
 
--This will cost use nothing
--faster processing (runs locally)
--no repeated external calls and better privacy
+The initial Wikipedia indexing run successfully processed 5,017 text chunks.
 
-The tech used for this application:
-PYTHON
-STREAMlit(UI)
-CHROMADB
-SENTENCETRANSFORMERS
-OPENAI API
-PYPDF
+### SQuAD
 
-How to install:
-git clone https://github.com/YOUR_USERNAME/YOUR_REPO.git
-cd YOUR_REPO
-pip install -r requirements.txt
-
-Run the App:
-streamlit run app.py
-
-then open: http://localhost:8501
+The Stanford Question Answering Dataset provides question-answering contexts that can be used for knowledge retrieval and future automated
