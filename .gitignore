@@ -1,16 +1,20 @@
-<<<<<<< HEAD
+# Virtual environments
+venv/
+.venv/
 
-chroma_db/
-venv/
-__pycache__/
+# Environment variables and API keys
 .env
+
+# Python cache
+__pycache__/
 *.pyc
-.DS_Store
 .pytest_cache/
-=======
-.env
-venv/
-__pycache__/
-*.pyc
+
+# Vector database
 chroma_db/
->>>>>>> b8866da8bfbdfa61bd4a2e5054e2694f32e1d67c
+
+# Downloaded RAG datasets
+data/
+
+# macOS files
+.DS_Store

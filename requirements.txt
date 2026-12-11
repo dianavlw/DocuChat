@@ -14,7 +14,7 @@ pluggy==1.6.0
 pyasn1==0.6.1
 pycparser==2.23
 Pygments==2.19.2
-pytest==9.0.2
+pytest==9.2.0
 python-decouple==3.8
 python-dotenv==1.2.2
 python-jose==3.5.0
@@ -23,3 +23,5 @@ rsa==4.9.1
 six==1.17.0
 sqlparse==0.5.3
 urllib3==2.6.3
+datasets==5.0.1
+huggingface-hub==1.7.1
