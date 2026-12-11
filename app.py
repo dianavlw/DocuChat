@@ -137,6 +137,24 @@ def load_squad_data():
 
     return chunks
 
+# Load Wikipedia dataset
+def load_wikipedia_data():
+    file_path = os.path.join(
+        os.path.dirname(__file__),
+        "data",
+        "wikipedia_dataset.json"
+    )
+
+    with open(file_path, "r", encoding="utf-8") as file:
+        dataset = json.load(file)
+
+    chunks = []
+
+    for article in dataset:
+        text = clean_text(article["text"])
+        chunks.extend(chunk_text(text))
+
+    return chunks
 
 # Generate embeddings (existing function)
 def get_embedding(text: str) -> list[float]:
@@ -146,32 +164,52 @@ def get_embedding(text: str) -> list[float]:
 #we check the data in the database, if the count returns more than 0 delete it
 #.get() this gets all items
 
-def store_chunks(chunks:list[str], source_name:str)->None:
-    #the number of items sotred in the collection 
-    existing = collection.count()
-    if existing > 0:
-        try:
-            all_items =collection.get()
-          # check if id exist delete previous chunks this will clear the database
-            #this must be done so the script doesnt run everything, streamlit tends to do that creating duplicates
-            if all_items and all_items.get("ids"):
-                collection.delete(ids=all_items["ids"])
-                #we must do error handling incase something does go wrong, for now we can ignore
-        except Exception:
-            pass
-        # we must loop trhough the chunks 
-        # #ex. i=0, chunk="A", i=1, chunk="B", i=2, chunk="C"
-    for i, chunk in enumerate(chunks):
-        #converst the chunks into a vector
-        embedding = get_embedding(chunk)
-        #store in chromadb
+def store_chunks(chunks: list[str], source_name: str) -> None:
+    if not chunks:
+        return
+
+    # Remove previous chunks
+    existing = collection.get()
+
+    if existing["ids"]:
+        collection.delete(ids=existing["ids"])
+
+    # Process chunks in batches
+    batch_size = 64
+    progress = st.progress(0)
+
+    for start in range(0, len(chunks), batch_size):
+        batch = chunks[start:start + batch_size]
+
+        # Generate embeddings in batches
+        embeddings = embedding_model.encode(
+            batch,
+            batch_size=32
+        ).tolist()
+
+        # Store batch in ChromaDB
         collection.add(
-            ids=[f"{source_name}_{i}"],
-            documents=[chunk],
-            embeddings=[embedding], 
-            #stores extra details, information
-            metadatas=[{"source": source_name, "chunk_index": i}]
+            ids=[
+                f"{source_name}_{start + i}"
+                for i in range(len(batch))
+            ],
+            documents=batch,
+            embeddings=embeddings,
+            metadatas=[
+                {
+                    "source": source_name,
+                    "chunk_index": start + i
+                }
+                for i in range(len(batch))
+            ]
         )
+
+        # Update progress bar
+        progress.progress(
+            min((start + len(batch)) / len(chunks), 1.0)
+        )
+
+    progress.empty()
 
 #the question will be converted to embedding, searchde trough Chromadb, and return relevant chunks
 def retrieve_chunks(question:str, top_k: int=3):
@@ -228,7 +266,50 @@ if source == "PDF Upload":
     )
 
 elif source == "Wikipedia":
-    st.info("Wikipedia knowledge base coming soon.")
+    st.subheader("Wikipedia Knowledge Base")
+
+    if st.button("Load Wikipedia Dataset"):
+        with st.spinner("Indexing Wikipedia articles..."):
+            chunks = load_wikipedia_data()
+            store_chunks(chunks, "Wikipedia")
+
+        st.success(f"Indexed {len(chunks)} chunks.")
+
+    if collection.count() > 0:
+        question = st.text_input(
+            "Ask a question about Wikipedia"
+        )
+
+        if question:
+            with st.spinner("Searching Wikipedia..."):
+                results = collection.query(
+                    query_embeddings=[get_embedding(question)],
+                    n_results=top_k,
+                    where={"source": "Wikipedia"}
+                )
+
+                documents = results["documents"][0]
+                metadatas = results["metadatas"][0]
+
+            if not documents:
+                st.warning("Load the Wikipedia dataset first.")
+            else:
+                st.subheader("Answer")
+
+                if enable_ai:
+                    st.write(answer_question(question, documents))
+                else:
+                    st.write("Top matching chunks shown below.")
+
+                st.subheader("Sources")
+
+                for doc, meta in zip(documents, metadatas):
+                    st.markdown(
+                        f"**Source:** {meta['source']} | "
+                        f"**Chunk:** {meta['chunk_index']}"
+                    )
+                    st.write(doc)
+                    st.divider()
 
 elif source == "SQuAD":
     st.subheader("SQuAD Knowledge Base")
